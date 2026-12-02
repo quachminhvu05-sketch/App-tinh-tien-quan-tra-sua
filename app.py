@@ -1,11 +1,12 @@
 
 # -*- coding: utf-8 -*-
+
 import os
+import io
 import html
-import sqlite3
 import uuid
+import sqlite3
 from datetime import datetime, date, timedelta
-from io import BytesIO
 
 import pandas as pd
 import streamlit as st
@@ -17,15 +18,19 @@ from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
-    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle
 )
 
-# =========================================================
+# =====================================================
 # 1. CẤU HÌNH
-# =========================================================
+# =====================================================
 
 st.set_page_config(
-    page_title="Mộc POS - Quản lý bán hàng",
+    page_title="Mộc POS",
     page_icon="☕",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -52,6 +57,10 @@ PAYMENT_METHODS = [
     "Thẻ",
     "Khác"
 ]
+
+# =====================================================
+# 2. GIAO DIỆN
+# =====================================================
 
 st.markdown("""
 <style>
@@ -110,6 +119,14 @@ section[data-testid="stSidebar"] * {
     font-weight: 800;
 }
 
+.product-card {
+    background: white;
+    border: 1px solid #e5e8e1;
+    border-radius: 13px;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+
 div[data-testid="stButton"] button[kind="primary"],
 div[data-testid="stFormSubmitButton"] button[kind="primary"] {
     background: #315b4d;
@@ -121,14 +138,13 @@ div[data-testid="stButton"] button,
 div[data-testid="stFormSubmitButton"] button {
     border-radius: 10px;
 }
-
 </style>
 """, unsafe_allow_html=True)
 
 
-# =========================================================
-# 2. HÀM CƠ BẢN
-# =========================================================
+# =====================================================
+# 3. HÀM CƠ BẢN
+# =====================================================
 
 def money(value):
     return f"{int(value or 0):,}".replace(",", ".") + " đ"
@@ -141,22 +157,68 @@ def get_conn():
 
 
 def ensure_column(conn, table, column, definition):
-    existing = [
+    columns = [
         row["name"]
         for row in conn.execute(
             f"PRAGMA table_info({table})"
         ).fetchall()
     ]
 
-    if column not in existing:
+    if column not in columns:
         conn.execute(
             f"ALTER TABLE {table} ADD COLUMN {column} {definition}"
         )
 
 
-# =========================================================
-# 3. DATABASE VÀ TỰ ĐỘNG CẬP NHẬT CẤU TRÚC CŨ
-# =========================================================
+def save_uploaded_image(uploaded_file):
+    if uploaded_file is None:
+        return None
+
+    allowed = [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    ]
+
+    if uploaded_file.type not in allowed:
+        raise ValueError("Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP.")
+
+    if uploaded_file.size > 5 * 1024 * 1024:
+        raise ValueError("Ảnh không được vượt quá 5 MB.")
+
+    return uploaded_file.getvalue()
+
+
+def display_product_image(image_data, category, width="stretch"):
+    if image_data:
+        st.image(bytes(image_data), width=width)
+    else:
+        icons = {
+            "Nước uống": "🥤",
+            "Bánh": "🍰",
+            "Đồ ăn nhẹ": "🍟",
+            "Khác": "🛍️"
+        }
+
+        st.markdown(
+            f"""
+            <div style="
+                background:#edf1eb;
+                border-radius:12px;
+                padding:25px;
+                text-align:center;
+                font-size:45px;
+            ">
+                {icons.get(category, "🛍️")}
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+
+# =====================================================
+# 4. DATABASE
+# =====================================================
 
 def init_db():
 
@@ -168,14 +230,15 @@ def init_db():
             name TEXT NOT NULL,
             category TEXT NOT NULL,
             price INTEGER NOT NULL DEFAULT 0,
-            active INTEGER NOT NULL DEFAULT 1
+            active INTEGER DEFAULT 1,
+            image_data BLOB
         );
 
         CREATE TABLE IF NOT EXISTS toppings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL UNIQUE,
-            price INTEGER NOT NULL DEFAULT 0,
-            active INTEGER NOT NULL DEFAULT 1
+            price INTEGER DEFAULT 0,
+            active INTEGER DEFAULT 1
         );
 
         CREATE TABLE IF NOT EXISTS orders (
@@ -223,23 +286,60 @@ def init_db():
         );
         """)
 
-        # Hỗ trợ database cũ từ phiên bản trước.
-        ensure_column(conn, "orders", "staff", "TEXT")
-        ensure_column(conn, "orders", "note", "TEXT")
-        ensure_column(conn, "order_items", "toppings", "TEXT")
-        ensure_column(conn, "order_items", "category", "TEXT")
-        ensure_column(conn, "order_items", "size", "TEXT")
-        ensure_column(conn, "order_items", "size_price", "INTEGER DEFAULT 0")
-        ensure_column(conn, "order_items", "toppings_price", "INTEGER DEFAULT 0")
-        ensure_column(conn, "order_items", "sugar", "TEXT")
-        ensure_column(conn, "order_items", "ice", "TEXT")
-        ensure_column(conn, "order_items", "temperature", "TEXT")
-        ensure_column(conn, "order_items", "quantity", "INTEGER DEFAULT 1")
-        ensure_column(conn, "order_items", "unit_price", "INTEGER DEFAULT 0")
-        ensure_column(conn, "order_items", "line_total", "INTEGER DEFAULT 0")
-        ensure_column(conn, "order_items", "note", "TEXT")
+        # Bổ sung các cột còn thiếu nếu database cũ tồn tại.
 
-        # Chuyển dữ liệu danh mục cũ sang nhóm mới.
+        product_columns = {
+            "image_data": "BLOB",
+            "active": "INTEGER DEFAULT 1"
+        }
+
+        order_columns = {
+            "invoice_code": "TEXT",
+            "created_at": "TEXT",
+            "customer_name": "TEXT",
+            "customer_phone": "TEXT",
+            "staff": "TEXT",
+            "note": "TEXT",
+            "subtotal": "INTEGER DEFAULT 0",
+            "discount_type": "TEXT",
+            "discount_value": "REAL DEFAULT 0",
+            "discount_amount": "INTEGER DEFAULT 0",
+            "surcharge": "INTEGER DEFAULT 0",
+            "vat_percent": "REAL DEFAULT 0",
+            "vat_amount": "INTEGER DEFAULT 0",
+            "total": "INTEGER DEFAULT 0",
+            "received": "INTEGER DEFAULT 0",
+            "change_amount": "INTEGER DEFAULT 0",
+            "payment_method": "TEXT"
+        }
+
+        item_columns = {
+            "product_name": "TEXT",
+            "category": "TEXT",
+            "size": "TEXT",
+            "size_price": "INTEGER DEFAULT 0",
+            "toppings": "TEXT",
+            "toppings_price": "INTEGER DEFAULT 0",
+            "sugar": "TEXT",
+            "ice": "TEXT",
+            "temperature": "TEXT",
+            "quantity": "INTEGER DEFAULT 1",
+            "unit_price": "INTEGER DEFAULT 0",
+            "line_total": "INTEGER DEFAULT 0",
+            "note": "TEXT"
+        }
+
+        for column, definition in product_columns.items():
+            ensure_column(conn, "products", column, definition)
+
+        for column, definition in order_columns.items():
+            ensure_column(conn, "orders", column, definition)
+
+        for column, definition in item_columns.items():
+            ensure_column(conn, "order_items", column, definition)
+
+        # Chuyển danh mục cũ sang danh mục mới.
+
         conn.execute("""
             UPDATE products
             SET category = 'Nước uống'
@@ -257,43 +357,8 @@ def init_db():
             WHERE category = 'Bánh ngọt'
         """)
 
-        # Đồng bộ dữ liệu từ cột cũ nếu có.
-        order_columns = [
-            row["name"]
-            for row in conn.execute(
-                "PRAGMA table_info(orders)"
-            ).fetchall()
-        ]
+        # Thêm sản phẩm mẫu nếu chưa có sản phẩm.
 
-        if "staff_name" in order_columns:
-            conn.execute("""
-                UPDATE orders
-                SET staff = staff_name
-                WHERE staff IS NULL
-            """)
-
-        if "order_note" in order_columns:
-            conn.execute("""
-                UPDATE orders
-                SET note = order_note
-                WHERE note IS NULL
-            """)
-
-        item_columns = [
-            row["name"]
-            for row in conn.execute(
-                "PRAGMA table_info(order_items)"
-            ).fetchall()
-        ]
-
-        if "toppings_text" in item_columns:
-            conn.execute("""
-                UPDATE order_items
-                SET toppings = toppings_text
-                WHERE toppings IS NULL
-            """)
-
-        # Dữ liệu sản phẩm mẫu.
         count = conn.execute(
             "SELECT COUNT(*) FROM products"
         ).fetchone()[0]
@@ -301,7 +366,6 @@ def init_db():
         if count == 0:
 
             samples = [
-                # NƯỚC UỐNG
                 ("Trà sữa truyền thống", "Nước uống", 30000),
                 ("Trà sữa matcha", "Nước uống", 35000),
                 ("Trà đào cam sả", "Nước uống", 35000),
@@ -311,13 +375,11 @@ def init_db():
                 ("Matcha đá xay", "Nước uống", 45000),
                 ("Chocolate đá xay", "Nước uống", 45000),
 
-                # BÁNH
                 ("Bánh tiramisu", "Bánh", 42000),
                 ("Croissant bơ", "Bánh", 30000),
                 ("Cheesecake", "Bánh", 45000),
                 ("Bánh mousse chocolate", "Bánh", 40000),
 
-                # ĐỒ ĂN NHẸ
                 ("Khoai tây chiên", "Đồ ăn nhẹ", 35000),
                 ("Sandwich gà", "Đồ ăn nhẹ", 39000),
                 ("Gà viên chiên", "Đồ ăn nhẹ", 35000),
@@ -329,14 +391,13 @@ def init_db():
                 VALUES (?, ?, ?)
             """, samples)
 
-        # Topping mẫu.
         topping_count = conn.execute(
             "SELECT COUNT(*) FROM toppings"
         ).fetchone()[0]
 
         if topping_count == 0:
 
-            topping_samples = [
+            toppings = [
                 ("Trân châu đen", 7000),
                 ("Trân châu trắng", 7000),
                 ("Thạch trái cây", 6000),
@@ -348,7 +409,7 @@ def init_db():
             conn.executemany("""
                 INSERT INTO toppings(name, price)
                 VALUES (?, ?)
-            """, topping_samples)
+            """, toppings)
 
         defaults = {
             "shop_name": "MỘC COFFEE & TEA",
@@ -368,9 +429,9 @@ def init_db():
 init_db()
 
 
-# =========================================================
-# 4. ĐỌC DỮ LIỆU
-# =========================================================
+# =====================================================
+# 5. ĐỌC VÀ LƯU DỮ LIỆU
+# =====================================================
 
 def get_products(active_only=True):
 
@@ -449,9 +510,9 @@ def get_order_items(order_id):
         )
 
 
-# =========================================================
-# 5. SESSION STATE
-# =========================================================
+# =====================================================
+# 6. GIỎ HÀNG
+# =====================================================
 
 if "cart" not in st.session_state:
     st.session_state.cart = []
@@ -460,9 +521,9 @@ if "last_order_id" not in st.session_state:
     st.session_state.last_order_id = None
 
 
-# =========================================================
-# 6. TÍNH TIỀN VÀ LƯU HÓA ĐƠN
-# =========================================================
+# =====================================================
+# 7. TÍNH TIỀN
+# =====================================================
 
 def calculate_total(
     subtotal,
@@ -488,7 +549,6 @@ def calculate_total(
         )
 
     else:
-
         discount = 0
 
     surcharge = max(0, int(surcharge))
@@ -511,6 +571,10 @@ def calculate_total(
     }
 
 
+# =====================================================
+# 8. LƯU HÓA ĐƠN
+# =====================================================
+
 def save_order(
     cart,
     customer_name,
@@ -529,7 +593,7 @@ def save_order(
         raise ValueError("Giỏ hàng đang trống.")
 
     if received < totals["total"]:
-        raise ValueError("Số tiền khách đưa chưa đủ.")
+        raise ValueError("Khách đưa chưa đủ tiền.")
 
     invoice_code = (
         "POS-"
@@ -539,7 +603,7 @@ def save_order(
     )
 
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    change = received - totals["total"]
+    change = int(received) - totals["total"]
 
     with get_conn() as conn:
 
@@ -626,13 +690,13 @@ def save_order(
     return order_id
 
 
-# =========================================================
-# 7. XUẤT PDF
-# =========================================================
+# =====================================================
+# 9. TẠO HÓA ĐƠN PDF
+# =====================================================
 
 def create_pdf(order, items):
 
-    buffer = BytesIO()
+    buffer = io.BytesIO()
 
     doc = SimpleDocTemplate(
         buffer,
@@ -829,9 +893,9 @@ def create_pdf(order, items):
     return buffer.getvalue()
 
 
-# =========================================================
-# 8. MENU ĐIỀU HƯỚNG
-# =========================================================
+# =====================================================
+# 10. MENU ĐIỀU HƯỚNG
+# =====================================================
 
 with st.sidebar:
 
@@ -853,16 +917,16 @@ with st.sidebar:
     st.caption("Mini POS · SQLite")
 
 
-# =========================================================
-# 9. TRANG BÁN HÀNG
-# =========================================================
+# =====================================================
+# 11. TRANG BÁN HÀNG
+# =====================================================
 
 if page == "Bán hàng":
 
     st.markdown("""
     <div class="hero">
         <h1>Quản lý bán hàng</h1>
-        <p>Phân loại thực đơn · Chọn món · Tùy chỉnh · Thanh toán</p>
+        <p>Chọn món · Tùy chỉnh · Giỏ hàng · Thanh toán</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -874,9 +938,7 @@ if page == "Bán hàng":
         gap="large"
     )
 
-    # -----------------------------------------------------
-    # THỰC ĐƠN
-    # -----------------------------------------------------
+    # ---------------- THỰC ĐƠN ----------------
 
     with menu_col:
 
@@ -897,13 +959,11 @@ if page == "Bán hàng":
         filtered = products.copy()
 
         if group != "Tất cả":
-
             filtered = filtered[
                 filtered["category"] == group
             ]
 
         if search:
-
             filtered = filtered[
                 filtered["name"].str.contains(
                     search,
@@ -918,22 +978,44 @@ if page == "Bán hàng":
 
         else:
 
-            st.dataframe(
-                filtered[
-                    ["name", "category", "price"]
-                ].rename(columns={
-                    "name": "Tên sản phẩm",
-                    "category": "Nhóm",
-                    "price": "Giá bán"
-                }),
-                use_container_width=True,
-                hide_index=True
-            )
+            # Hiển thị các thẻ sản phẩm có ảnh.
+
+            for start in range(0, len(filtered), 2):
+
+                cols = st.columns(2)
+
+                for offset, col in enumerate(cols):
+
+                    index = start + offset
+
+                    if index >= len(filtered):
+                        continue
+
+                    product = filtered.iloc[index]
+
+                    with col:
+
+                        with st.container(border=True):
+
+                            display_product_image(
+                                product["image_data"],
+                                product["category"]
+                            )
+
+                            st.markdown(
+                                f"**{product['name']}**"
+                            )
+
+                            st.caption(
+                                f"{money(product['price'])}"
+                            )
+
+            st.divider()
 
             product_ids = filtered["id"].tolist()
 
             selected_id = st.selectbox(
-                "Chọn sản phẩm",
+                "Chọn món cần thêm",
                 product_ids,
                 format_func=lambda x: (
                     f"{filtered[filtered.id == x].iloc[0]['name']} "
@@ -955,8 +1037,9 @@ if page == "Bán hàng":
                 f"{selected_product['name']}"
             )
 
-            st.caption(
-                f"Giá gốc: {money(selected_product['price'])}"
+            display_product_image(
+                selected_product["image_data"],
+                selected_product["category"]
             )
 
             with st.form("add_item_form"):
@@ -969,7 +1052,6 @@ if page == "Bán hàng":
                     step=1
                 )
 
-                # Chỉ nước uống mới có size, đường, đá, topping.
                 if is_drink:
 
                     c1, c2 = st.columns(2)
@@ -1072,8 +1154,10 @@ if page == "Bán hàng":
 
                     new_item = {
                         "key": uuid.uuid4().hex,
+                        "product_id": int(selected_product["id"]),
                         "name": selected_product["name"],
                         "category": selected_product["category"],
+                        "image_data": selected_product["image_data"],
                         "size": size,
                         "size_price": size_price,
                         "toppings": topping_names,
@@ -1095,9 +1179,7 @@ if page == "Bán hàng":
 
                     st.rerun()
 
-    # -----------------------------------------------------
-    # GIỎ HÀNG
-    # -----------------------------------------------------
+    # ---------------- GIỎ HÀNG ----------------
 
     with cart_col:
 
@@ -1115,19 +1197,31 @@ if page == "Bán hàng":
 
                 with st.container(border=True):
 
-                    c1, c2 = st.columns([4, 1])
+                    c1, c2 = st.columns([1, 3])
 
-                    c1.markdown(
-                        f"**{index + 1}. {item['name']}**"
-                    )
+                    with c1:
+                        display_product_image(
+                            item.get("image_data"),
+                            item["category"]
+                        )
 
-                    if c2.button(
-                        "🗑️",
-                        key=f"remove_{item['key']}"
-                    ):
+                    with c2:
 
-                        st.session_state.cart.pop(index)
-                        st.rerun()
+                        st.markdown(
+                            f"**{index + 1}. {item['name']}**"
+                        )
+
+                        st.markdown(
+                            f"Giá: {money(item['unit_price'])}"
+                        )
+
+                        if st.button(
+                            "🗑️ Xóa món",
+                            key=f"remove_{item['key']}"
+                        ):
+
+                            st.session_state.cart.pop(index)
+                            st.rerun()
 
                     if item["category"] == "Nước uống":
 
@@ -1141,12 +1235,6 @@ if page == "Bán hàng":
                         st.caption(
                             "Topping: "
                             + (", ".join(item["toppings"]) or "Không")
-                        )
-
-                    else:
-
-                        st.caption(
-                            f"Nhóm: {item['category']}"
                         )
 
                     if item["note"]:
@@ -1171,7 +1259,7 @@ if page == "Bán hàng":
                     )
 
                     pcol.markdown(
-                        f"**{money(item['line_total'])}**"
+                        f"**Thành tiền: {money(item['line_total'])}**"
                     )
 
             if st.button(
@@ -1182,9 +1270,7 @@ if page == "Bán hàng":
                 st.session_state.cart = []
                 st.rerun()
 
-        # -------------------------------------------------
-        # TÍNH THANH TOÁN
-        # -------------------------------------------------
+        # ---------------- THANH TOÁN ----------------
 
         subtotal = sum(
             item["line_total"]
@@ -1265,22 +1351,15 @@ if page == "Bán hàng":
 
         st.write("")
 
-        customer_name = st.text_input(
-            "Tên khách hàng"
-        )
-
-        customer_phone = st.text_input(
-            "Số điện thoại"
-        )
+        customer_name = st.text_input("Tên khách hàng")
+        customer_phone = st.text_input("Số điện thoại")
 
         staff = st.text_input(
             "Nhân viên",
             value="Thu ngân"
         )
 
-        order_note = st.text_area(
-            "Ghi chú đơn hàng"
-        )
+        order_note = st.text_area("Ghi chú đơn hàng")
 
         payment_method = st.selectbox(
             "Phương thức thanh toán",
@@ -1352,9 +1431,7 @@ if page == "Bán hàng":
                         f"Không thể lưu hóa đơn: {e}"
                     )
 
-    # -----------------------------------------------------
-    # HÓA ĐƠN VỪA TẠO
-    # -----------------------------------------------------
+    # ---------------- HÓA ĐƠN VỪA TẠO ----------------
 
     if st.session_state.last_order_id:
 
@@ -1392,16 +1469,16 @@ if page == "Bán hàng":
                 )
 
 
-# =========================================================
-# 10. QUẢN LÝ SẢN PHẨM
-# =========================================================
+# =====================================================
+# 12. QUẢN LÝ SẢN PHẨM
+# =====================================================
 
 elif page == "Sản phẩm":
 
     st.markdown("""
     <div class="hero">
         <h1>Quản lý sản phẩm</h1>
-        <p>Phân loại nước uống, bánh và đồ ăn nhẹ</p>
+        <p>Thêm, sửa, xóa và quản lý hình ảnh sản phẩm</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1410,23 +1487,30 @@ elif page == "Sản phẩm":
         "Topping"
     ])
 
+    # ---------------- SẢN PHẨM ----------------
+
     with tab1:
 
         all_products = get_products(active_only=False)
 
-        st.dataframe(
-            all_products[
-                ["id", "name", "category", "price", "active"]
-            ].rename(columns={
-                "id": "ID",
-                "name": "Tên sản phẩm",
-                "category": "Nhóm",
-                "price": "Giá",
-                "active": "Đang bán"
-            }),
-            use_container_width=True,
-            hide_index=True
-        )
+        if all_products.empty:
+            st.info("Chưa có sản phẩm.")
+
+        else:
+
+            st.dataframe(
+                all_products[
+                    ["id", "name", "category", "price", "active"]
+                ].rename(columns={
+                    "id": "ID",
+                    "name": "Tên sản phẩm",
+                    "category": "Nhóm",
+                    "price": "Giá",
+                    "active": "Đang bán"
+                }),
+                use_container_width=True,
+                hide_index=True
+            )
 
         with st.expander("＋ THÊM SẢN PHẨM"):
 
@@ -1446,6 +1530,12 @@ elif page == "Sản phẩm":
                     step=1000
                 )
 
+                image_file = st.file_uploader(
+                    "Ảnh sản phẩm",
+                    type=["jpg", "jpeg", "png", "webp"],
+                    key="new_product_image"
+                )
+
                 add = st.form_submit_button(
                     "Thêm sản phẩm",
                     type="primary"
@@ -1459,21 +1549,35 @@ elif page == "Sản phẩm":
 
                     else:
 
-                        with get_conn() as conn:
+                        try:
 
-                            conn.execute("""
-                                INSERT INTO products(
-                                    name, category, price
-                                )
-                                VALUES (?, ?, ?)
-                            """, (
-                                name.strip(),
-                                category,
-                                int(price)
-                            ))
+                            image_data = save_uploaded_image(image_file)
 
-                        st.success("Đã thêm sản phẩm.")
-                        st.rerun()
+                            with get_conn() as conn:
+
+                                conn.execute("""
+                                    INSERT INTO products(
+                                        name,
+                                        category,
+                                        price,
+                                        image_data
+                                    )
+                                    VALUES (?, ?, ?, ?)
+                                """, (
+                                    name.strip(),
+                                    category,
+                                    int(price),
+                                    image_data
+                                ))
+
+                            st.success("Đã thêm sản phẩm.")
+                            st.rerun()
+
+                        except Exception as e:
+
+                            st.error(str(e))
+
+        # ---------------- SỬA SẢN PHẨM ----------------
 
         with st.expander("SỬA SẢN PHẨM"):
 
@@ -1492,6 +1596,11 @@ elif page == "Sản phẩm":
                 product = all_products[
                     all_products.id == pid
                 ].iloc[0]
+
+                display_product_image(
+                    product["image_data"],
+                    product["category"]
+                )
 
                 with st.form("edit_product"):
 
@@ -1522,6 +1631,12 @@ elif page == "Sản phẩm":
                         value=bool(product["active"])
                     )
 
+                    new_image = st.file_uploader(
+                        "Thay ảnh sản phẩm (để trống nếu giữ ảnh cũ)",
+                        type=["jpg", "jpeg", "png", "webp"],
+                        key=f"edit_image_{pid}"
+                    )
+
                     save = st.form_submit_button(
                         "Lưu thay đổi"
                     )
@@ -1534,22 +1649,48 @@ elif page == "Sản phẩm":
 
                         else:
 
-                            with get_conn() as conn:
+                            try:
 
-                                conn.execute("""
-                                    UPDATE products
-                                    SET name=?, category=?, price=?, active=?
-                                    WHERE id=?
-                                """, (
-                                    new_name.strip(),
-                                    new_category,
-                                    int(new_price),
-                                    int(active),
-                                    int(pid)
-                                ))
+                                image_data = save_uploaded_image(new_image)
 
-                            st.success("Đã cập nhật sản phẩm.")
-                            st.rerun()
+                                with get_conn() as conn:
+
+                                    if image_data is not None:
+
+                                        conn.execute("""
+                                            UPDATE products
+                                            SET name=?, category=?, price=?,
+                                                active=?, image_data=?
+                                            WHERE id=?
+                                        """, (
+                                            new_name.strip(),
+                                            new_category,
+                                            int(new_price),
+                                            int(active),
+                                            image_data,
+                                            int(pid)
+                                        ))
+
+                                    else:
+
+                                        conn.execute("""
+                                            UPDATE products
+                                            SET name=?, category=?, price=?, active=?
+                                            WHERE id=?
+                                        """, (
+                                            new_name.strip(),
+                                            new_category,
+                                            int(new_price),
+                                            int(active),
+                                            int(pid)
+                                        ))
+
+                                st.success("Đã cập nhật sản phẩm.")
+                                st.rerun()
+
+                            except Exception as e:
+
+                                st.error(str(e))
 
                 if st.button(
                     "Xóa sản phẩm",
@@ -1565,6 +1706,8 @@ elif page == "Sản phẩm":
 
                     st.success("Đã xóa sản phẩm.")
                     st.rerun()
+
+    # ---------------- TOPPING ----------------
 
     with tab2:
 
@@ -1701,9 +1844,9 @@ elif page == "Sản phẩm":
                     st.rerun()
 
 
-# =========================================================
-# 11. LỊCH SỬ HÓA ĐƠN
-# =========================================================
+# =====================================================
+# 13. LỊCH SỬ HÓA ĐƠN
+# =====================================================
 
 elif page == "Lịch sử hóa đơn":
 
@@ -1728,98 +1871,104 @@ elif page == "Lịch sử hóa đơn":
 
     keyword = st.text_input("Tìm mã hóa đơn")
 
-    with get_conn() as conn:
+    if start_date > end_date:
 
-        orders = pd.read_sql_query("""
-            SELECT *
-            FROM orders
-            WHERE date(created_at) BETWEEN ? AND ?
-            ORDER BY id DESC
-        """, conn, params=(
-            start_date.isoformat(),
-            end_date.isoformat()
-        ))
-
-    if keyword:
-
-        orders = orders[
-            orders["invoice_code"].str.contains(
-                keyword,
-                case=False,
-                na=False
-            )
-        ]
-
-    if orders.empty:
-
-        st.info("Không tìm thấy hóa đơn.")
+        st.error("Ngày bắt đầu không được lớn hơn ngày kết thúc.")
 
     else:
 
-        st.dataframe(
-            orders[
-                [
-                    "invoice_code",
-                    "created_at",
-                    "customer_name",
-                    "total",
-                    "payment_method"
-                ]
-            ].rename(columns={
-                "invoice_code": "Mã hóa đơn",
-                "created_at": "Thời gian",
-                "customer_name": "Khách hàng",
-                "total": "Tổng tiền",
-                "payment_method": "Thanh toán"
-            }),
-            use_container_width=True,
-            hide_index=True
-        )
+        with get_conn() as conn:
 
-        code = st.selectbox(
-            "Chọn hóa đơn",
-            orders["invoice_code"].tolist()
-        )
+            orders = pd.read_sql_query("""
+                SELECT *
+                FROM orders
+                WHERE date(created_at) BETWEEN ? AND ?
+                ORDER BY id DESC
+            """, conn, params=(
+                start_date.isoformat(),
+                end_date.isoformat()
+            ))
 
-        order_row = orders[
-            orders["invoice_code"] == code
-        ].iloc[0]
+        if keyword:
 
-        order = dict(order_row)
+            orders = orders[
+                orders["invoice_code"].str.contains(
+                    keyword,
+                    case=False,
+                    na=False
+                )
+            ]
 
-        items = get_order_items(order["id"])
+        if orders.empty:
 
-        st.subheader("Chi tiết hóa đơn")
+            st.info("Không tìm thấy hóa đơn.")
 
-        st.write("Mã:", order["invoice_code"])
-        st.write(
-            "Khách hàng:",
-            order["customer_name"] or "Khách lẻ"
-        )
-        st.write(
-            "Tổng thanh toán:",
-            money(order["total"])
-        )
+        else:
 
-        st.dataframe(
-            items,
-            use_container_width=True,
-            hide_index=True
-        )
+            st.dataframe(
+                orders[
+                    [
+                        "invoice_code",
+                        "created_at",
+                        "customer_name",
+                        "total",
+                        "payment_method"
+                    ]
+                ].rename(columns={
+                    "invoice_code": "Mã hóa đơn",
+                    "created_at": "Thời gian",
+                    "customer_name": "Khách hàng",
+                    "total": "Tổng tiền",
+                    "payment_method": "Thanh toán"
+                }),
+                use_container_width=True,
+                hide_index=True
+            )
 
-        pdf = create_pdf(order, items)
+            code = st.selectbox(
+                "Chọn hóa đơn",
+                orders["invoice_code"].tolist()
+            )
 
-        st.download_button(
-            "Tải hóa đơn PDF",
-            data=pdf,
-            file_name=f"{code}.pdf",
-            mime="application/pdf"
-        )
+            order_row = orders[
+                orders["invoice_code"] == code
+            ].iloc[0]
+
+            order = dict(order_row)
+
+            items = get_order_items(order["id"])
+
+            st.subheader("Chi tiết hóa đơn")
+
+            st.write("Mã:", order["invoice_code"])
+            st.write(
+                "Khách hàng:",
+                order["customer_name"] or "Khách lẻ"
+            )
+            st.write(
+                "Tổng thanh toán:",
+                money(order["total"])
+            )
+
+            st.dataframe(
+                items,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            pdf = create_pdf(order, items)
+
+            st.download_button(
+                "Tải hóa đơn PDF",
+                data=pdf,
+                file_name=f"{code}.pdf",
+                mime="application/pdf"
+            )
 
 
-# =========================================================
-# 12. BÁO CÁO DOANH THU
-# =========================================================
+# =====================================================
+# 14. BÁO CÁO DOANH THU
+# =====================================================
 
 elif page == "Báo cáo":
 
@@ -1930,9 +2079,9 @@ elif page == "Báo cáo":
         )
 
 
-# =========================================================
-# 13. CÀI ĐẶT CỬA HÀNG
-# =========================================================
+# =====================================================
+# 15. CÀI ĐẶT CỬA HÀNG
+# =====================================================
 
 elif page == "Cài đặt":
 
@@ -1992,9 +2141,9 @@ elif page == "Cài đặt":
     )
 
 
-# =========================================================
-# 14. CHÂN TRANG
-# =========================================================
+# =====================================================
+# 16. CHÂN TRANG
+# =====================================================
 
 st.sidebar.divider()
 st.sidebar.caption("Mộc POS · Mini Point of Sale")
