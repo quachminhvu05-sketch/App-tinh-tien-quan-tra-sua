@@ -28,7 +28,7 @@ st.set_page_config(
 )
 
 DB_PATH = os.getenv("POS_DB_PATH", "pos.db")
-GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 CATEGORIES = ["Nước uống", "Bánh", "Đồ ăn nhẹ", "Khác"]
 DRINK_SIZES = {"S": 0, "M": 5000, "L": 10000}
