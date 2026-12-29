@@ -109,62 +109,240 @@ st.markdown("""
 html, body, [class*="css"] {
     font-family: 'Be Vietnam Pro', sans-serif;
 }
+
 .stApp {
     background: #f7f7f4;
 }
+
+/* SIDEBAR */
 section[data-testid="stSidebar"] {
     background: #203b35;
 }
+
 section[data-testid="stSidebar"] * {
     color: white !important;
 }
+
+/* HERO */
 .hero {
-    background: linear-gradient(115deg,#203b35,#42665a);
+    background: linear-gradient(115deg, #203b35, #42665a);
     color: white;
-    padding: 28px;
-    border-radius: 18px;
-    margin-bottom: 22px;
+    padding: 25px;
+    border-radius: 16px;
+    margin-bottom: 20px;
 }
+
 .hero h1 {
-    color: white;
-    font-size: 28px;
+    color: white !important;
     margin: 0;
+    font-size: 27px;
 }
+
 .hero p {
-    color: #e1ebe5;
+    color: #e1ebe5 !important;
     margin-bottom: 0;
 }
+
+/* METRIC */
 .metric-card {
     background: white;
     border: 1px solid #e5e8e1;
     border-radius: 14px;
     padding: 17px;
 }
+
 .metric-label {
     color: #68736c;
     font-size: 12px;
 }
+
 .metric-value {
     color: #203b35;
     font-size: 23px;
     font-weight: 800;
 }
-.product-card {
-    background: white;
-    border-radius: 15px;
-    padding: 10px;
-}
+
+/* BUTTON */
 div[data-testid="stButton"] button[kind="primary"],
 div[data-testid="stFormSubmitButton"] button[kind="primary"] {
-    background: #315b4d;
-    border-color: #315b4d;
+    background: #315b4d !important;
+    border-color: #315b4d !important;
+    color: #ffffff !important;
     border-radius: 10px;
 }
+
 div[data-testid="stButton"] button,
 div[data-testid="stFormSubmitButton"] button {
     border-radius: 10px;
 }
+
+/* INPUT - MAIN PAGE */
+.stTextInput input,
+.stNumberInput input,
+.stDateInput input,
+.stTimeInput input,
+.stTextArea textarea,
+[data-baseweb="input"] input,
+[data-baseweb="textarea"] textarea {
+    background-color: #ffffff !important;
+    color: #173b32 !important;
+    -webkit-text-fill-color: #173b32 !important;
+    caret-color: #173b32 !important;
+    opacity: 1 !important;
+}
+
+/* INPUT PLACEHOLDER */
+.stTextInput input::placeholder,
+.stNumberInput input::placeholder,
+.stTextArea textarea::placeholder,
+[data-baseweb="input"] input::placeholder,
+[data-baseweb="textarea"] textarea::placeholder {
+    color: #778780 !important;
+    -webkit-text-fill-color: #778780 !important;
+    opacity: 1 !important;
+}
+
+/* INPUT LABEL */
+.stTextInput label,
+.stNumberInput label,
+.stDateInput label,
+.stTimeInput label,
+.stTextArea label,
+.stSelectbox label {
+    color: #244b40 !important;
+}
+
+/* INPUT BORDER */
+.stTextInput [data-baseweb="input"],
+.stNumberInput [data-baseweb="input"],
+.stDateInput [data-baseweb="input"],
+.stTimeInput [data-baseweb="input"],
+.stTextArea [data-baseweb="textarea"] {
+    border: 1px solid #b8c9c1 !important;
+    border-radius: 9px !important;
+}
+
+/* INPUT FOCUS */
+.stTextInput input:focus,
+.stNumberInput input:focus,
+.stTextArea textarea:focus {
+    color: #173b32 !important;
+    -webkit-text-fill-color: #173b32 !important;
+    border-color: #39735f !important;
+    box-shadow: 0 0 0 2px rgba(57, 115, 95, 0.15) !important;
+}
+
+/* INPUT HOVER */
+.stTextInput input:hover,
+.stNumberInput input:hover,
+.stTextArea textarea:hover {
+    color: #173b32 !important;
+    -webkit-text-fill-color: #173b32 !important;
+}
+
+/* SELECTBOX */
+[data-baseweb="select"] > div {
+    background-color: #ffffff !important;
+}
+
+[data-baseweb="select"] input,
+[data-baseweb="select"] span,
+[data-baseweb="select"] div {
+    color: #173b32 !important;
+    -webkit-text-fill-color: #173b32 !important;
+}
+
+/* SELECTBOX DROPDOWN */
+[data-baseweb="popover"],
+[data-baseweb="menu"],
+[role="listbox"],
+[role="option"] {
+    background-color: #ffffff !important;
+    color: #173b32 !important;
+}
+
+[role="option"] * {
+    color: #173b32 !important;
+    -webkit-text-fill-color: #173b32 !important;
+}
+
+/* SIDEBAR INPUT */
+section[data-testid="stSidebar"] input,
+section[data-testid="stSidebar"] textarea,
+section[data-testid="stSidebar"] [data-baseweb="input"] input,
+section[data-testid="stSidebar"] [data-baseweb="textarea"] textarea,
+section[data-testid="stSidebar"] [data-baseweb="select"] input {
+    background-color: #ffffff !important;
+    color: #173b32 !important;
+    -webkit-text-fill-color: #173b32 !important;
+    caret-color: #173b32 !important;
+    opacity: 1 !important;
+}
+
+/* SIDEBAR PLACEHOLDER */
+section[data-testid="stSidebar"] input::placeholder,
+section[data-testid="stSidebar"] textarea::placeholder {
+    color: #778780 !important;
+    -webkit-text-fill-color: #778780 !important;
+    opacity: 1 !important;
+}
+
+/* SIDEBAR LABEL */
+section[data-testid="stSidebar"] .stTextInput label,
+section[data-testid="stSidebar"] .stNumberInput label,
+section[data-testid="stSidebar"] .stSelectbox label,
+section[data-testid="stSidebar"] .stTextArea label {
+    color: #ffffff !important;
+}
+
+/* CHECKBOX / RADIO */
+.stCheckbox label,
+.stRadio label {
+    color: #244b40 !important;
+}
+
+/* DATAFRAME */
+[data-testid="stDataFrame"] {
+    border: 1px solid #e5e8e1;
+    border-radius: 10px;
+}
+
+/* EXPANDER */
+[data-testid="stExpander"] {
+    border: 1px solid #e5e8e1;
+    border-radius: 10px;
+}
+
+/* FILE UPLOADER */
+[data-testid="stFileUploader"] {
+    background: #ffffff;
+    border-radius: 10px;
+}
+
+/* FORM */
+[data-testid="stForm"] {
+    border: 1px solid #e5e8e1;
+    border-radius: 12px;
+    padding: 16px;
+}
+
+/* ALERT */
+[data-testid="stAlert"] {
+    border-radius: 10px;
+}
+
+/* MOBILE */
+@media (max-width: 768px) {
+    .hero {
+        padding: 18px;
+    }
+
+    .hero h1 {
+        font-size: 22px;
+    }
+}
 </style>
+""", unsafe_allow_html=True)
 """, unsafe_allow_html=True)
 
 
