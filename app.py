@@ -1083,6 +1083,7 @@ elif page == "Màn hình pha chế":
 
 if page == "Khách hàng":
     shop_title = get_setting("shop_name", "MỘC COFFEE & TEA")
+
     st.markdown(f"""
     <div class="hero">
         <h1>☕ {html.escape(shop_title)}</h1>
@@ -1090,7 +1091,7 @@ if page == "Khách hàng":
     </div>
     """, unsafe_allow_html=True)
 
-       st.image(
+    st.image(
         "https://raw.githubusercontent.com/quachminhvu05-sketch/App-tinh-tien-quan-tra-sua/main/banner_moc.png",
         use_container_width=True
     )
