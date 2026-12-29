@@ -1081,15 +1081,19 @@ elif page == "Màn hình pha chế":
                             st.error(f"Không cập nhật được trạng thái: {e}")
 
 
-if page == "Bán hàng":
-
-    st.markdown("""
+if page == "Khách hàng":
+    shop_title = get_setting("shop_name", "MỘC COFFEE & TEA")
+    st.markdown(f"""
     <div class="hero">
-        <h1>Quản lý bán hàng</h1>
-        <p>Phân loại thực đơn · Chọn món · Tùy chỉnh · Thanh toán</p>
+        <h1>☕ {html.escape(shop_title)}</h1>
+        <p>Chọn món yêu thích · Tùy chỉnh theo khẩu vị · Đặt món nhanh chóng</p>
     </div>
     """, unsafe_allow_html=True)
 
+    st.image(
+        "banner_moc.png",
+        use_container_width=True
+    )
     try:
         products = get_products()
         toppings_df = get_toppings()
