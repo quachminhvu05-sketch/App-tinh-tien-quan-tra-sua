@@ -377,12 +377,15 @@ def init_data():
 
     # Cập nhật ảnh mặc định một lần cho dữ liệu đã có trong Supabase.
     # Sau đó nhân viên có thể tự thay ảnh mà không bị ghi đè mỗi lần tải app.
-    if get_setting("menu_images_v1", "") != "done":
-        for product_name, image_url in PRODUCT_IMAGE_URLS.items():
-            supabase.table("products").update({"image_url": image_url}).eq(
-                "name", product_name
-            ).execute()
-        save_setting("menu_images_v1", "done")
+    # Cập nhật lại ảnh trà sữa và bạc xỉu theo URL mới.
+    if get_setting("menu_images_v2", "") != "done":
+        for product_name in ("Trà sữa truyền thống", "Bạc xỉu"):
+            image_url = PRODUCT_IMAGE_URLS[product_name]
+            supabase.table("products").update({
+                "image_url": image_url
+            }).eq("name", product_name).execute()
+
+        save_setting("menu_images_v2", "done")
             # Cập nhật lại ảnh trà sữa và bạc xỉu theo URL mới.
     if get_setting("menu_images_v2", "") != "done":
         for product_name in ("Trà sữa truyền thống", "Bạc xỉu"):
