@@ -1090,10 +1090,8 @@ if page == "Khách hàng":
     </div>
     """, unsafe_allow_html=True)
 
-    st.image(
-        "banner_moc.png",
-        use_container_width=True
-    )
+    st.image("banner_moc.png", use_container_width=True)
+
     try:
         products = get_products()
         toppings_df = get_toppings()
