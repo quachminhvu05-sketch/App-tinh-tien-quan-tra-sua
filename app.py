@@ -927,10 +927,10 @@ with st.sidebar:
 if st.session_state.mode == "customer":
 
     st.markdown("""
-    <div class="hero">
-        <h1>☕ Chào mừng đến với Mộc</h1>
-        <p>Thưởng thức hương vị thân quen, đặt món nhanh chóng và tiện lợi.</p>
-    </div>
+        <div class="hero">
+            <h1>☕ Chào mừng đến với Mộc</h1>
+            <p>Thưởng thức hương vị thân quen, đặt món nhanh chóng và tiện lợi.</p>
+        </div>
     """, unsafe_allow_html=True)
 
     try:
