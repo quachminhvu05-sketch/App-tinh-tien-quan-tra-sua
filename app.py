@@ -203,6 +203,64 @@ div[data-testid="stFormSubmitButton"] button[kind="primary"] {
 }
 [data-testid="stDataFrame"] { background: white; }
 div[data-testid="stChatMessage"] { border-radius: 12px; }
+
+/* Khu vực yêu thích: nền sáng, chữ đậm, tương phản rõ */
+.favorites-heading {
+    display: flex; align-items: center; gap: 12px;
+    background: #e5f0e9; border: 1px solid #b8d1c1;
+    border-left: 6px solid #24483d; border-radius: 14px;
+    padding: 14px 18px; margin: 8px 0 16px 0;
+}
+.favorites-heading .heart {
+    display: flex; align-items: center; justify-content: center;
+    width: 42px; height: 42px; flex: 0 0 42px;
+    border-radius: 50%; background: #24483d; color: #ffffff;
+    font-size: 23px; font-weight: 800;
+}
+.favorites-heading h3 {
+    color: #173b32 !important; margin: 0 !important;
+    font-size: 19px !important; font-weight: 800 !important;
+}
+.favorites-heading p {
+    color: #3f5c50 !important; margin: 3px 0 0 0 !important;
+    font-size: 13px !important;
+}
+.favorite-product-name {
+    color: #173b32 !important; font-weight: 800;
+    font-size: 16px; margin-top: 7px;
+}
+.favorite-product-price {
+    display: inline-block; color: #ffffff !important;
+    background: #315b4d; border-radius: 8px;
+    padding: 5px 10px; margin-top: 6px;
+    font-weight: 800; font-size: 14px;
+}
+.favorite-empty {
+    background: #f0f5f1; border: 1px dashed #9bb9a6;
+    border-radius: 12px; padding: 14px 16px;
+    color: #315344 !important; font-weight: 500;
+}
+/* Nút yêu thích có màu chữ riêng, không phụ thuộc theme Streamlit */
+[class*="st-key-customer_fav_"] button {
+    border-radius: 10px !important; font-weight: 800 !important;
+    min-height: 42px !important;
+}
+[class*="st-key-customer_fav_"] button[kind="primary"] {
+    background: #24483d !important; border: 1px solid #24483d !important;
+    color: #ffffff !important;
+}
+[class*="st-key-customer_fav_"] button[kind="primary"] p,
+[class*="st-key-customer_fav_"] button[kind="primary"] span {
+    color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+}
+[class*="st-key-customer_fav_"] button[kind="secondary"] {
+    background: #ffffff !important; border: 1px solid #315b4d !important;
+    color: #24483d !important;
+}
+[class*="st-key-customer_fav_"] button[kind="secondary"] p,
+[class*="st-key-customer_fav_"] button[kind="secondary"] span {
+    color: #24483d !important; -webkit-text-fill-color: #24483d !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -777,6 +835,7 @@ elif page == "Khách hàng":
                         if st.button(
                             "♥ Đã thích" if is_favorite else "♡ Yêu thích",
                             key=f"customer_fav_{product['id']}",
+                            type="primary" if is_favorite else "secondary",
                             use_container_width=True,
                         ):
                             if is_favorite:
@@ -901,22 +960,46 @@ elif page == "Khách hàng":
                         st.error(f"Không thể gửi đơn: {exc}")
 
     st.divider()
-    st.subheader("♥ Món bạn yêu thích")
+    st.markdown(
+        '<div class="favorites-heading">'
+        '<div class="heart">♥</div>'
+        '<div><h3>Món bạn yêu thích</h3>'
+        '<p>Lưu lại những món bạn muốn thưởng thức lần sau.</p></div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
     favorite_ids = st.session_state.customer_favorites
     if not favorite_ids:
-        st.caption("Nhấn nút ♡ Yêu thích ở món bất kỳ để lưu món bạn thích trong phiên này.")
+        st.markdown(
+            '<div class="favorite-empty">♡ Bạn chưa lưu món nào. '
+            'Hãy nhấn nút “Yêu thích” ở món bất kỳ để thêm vào danh sách này.</div>',
+            unsafe_allow_html=True,
+        )
     else:
         try:
             all_products = get_products(True)
             favorite_products = all_products[all_products["id"].astype(str).isin(favorite_ids)]
-            fav_cols = st.columns(min(3, max(1, len(favorite_products))))
-            for i, (_, fav) in enumerate(favorite_products.iterrows()):
-                with fav_cols[i % len(fav_cols)]:
-                    st.image(safe_image(fav), use_container_width=True)
-                    st.markdown(f"**{fav['name']}**")
-                    st.caption(money(fav["price"]))
+            if favorite_products.empty:
+                st.markdown(
+                    '<div class="favorite-empty">Danh sách yêu thích hiện chưa có món đang bán.</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                fav_cols = st.columns(min(3, len(favorite_products)))
+                for i, (_, fav) in enumerate(favorite_products.iterrows()):
+                    with fav_cols[i % len(fav_cols)]:
+                        with st.container(border=True):
+                            st.image(safe_image(fav), use_container_width=True)
+                            st.markdown(
+                                f'<div class="favorite-product-name">{html.escape(str(fav["name"]))}</div>',
+                                unsafe_allow_html=True,
+                            )
+                            st.markdown(
+                                f'<div class="favorite-product-price">{html.escape(money(fav["price"]))}</div>',
+                                unsafe_allow_html=True,
+                            )
         except Exception as exc:
-            st.caption(f"Chưa tải được danh sách yêu thích: {exc}")
+            st.warning(f"Chưa tải được danh sách yêu thích: {exc}")
 
     st.divider()
     st.subheader("📦 Tra cứu đơn hàng")
