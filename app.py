@@ -366,6 +366,8 @@ DEFAULT_STATE = {
     "staff_authenticated": False,
     "staff_chat_history": [],
     "customer_chat_history": [],
+    "customer_favorites": [],
+    "customer_profile": {"name": "", "phone": ""},
 }
 for key, value in DEFAULT_STATE.items():
     if key not in st.session_state:
@@ -721,6 +723,24 @@ elif page == "Khách hàng":
         use_container_width=True,
     )
 
+    # Hồ sơ khách được lưu trong phiên sử dụng hiện tại; không yêu cầu đăng nhập.
+    profile = st.session_state.customer_profile
+    with st.expander("👤 Thông tin khách hàng", expanded=not bool(profile.get("phone"))):
+        with st.form("customer_profile_form"):
+            profile_name = st.text_input("Tên của bạn", value=profile.get("name", ""), key="profile_name_input")
+            profile_phone = st.text_input("Số điện thoại", value=profile.get("phone", ""), key="profile_phone_input", max_chars=15)
+            profile_saved = st.form_submit_button("Lưu thông tin", type="primary")
+            if profile_saved:
+                digits = "".join(ch for ch in profile_phone if ch.isdigit())
+                if not profile_name.strip() or len(digits) < 9:
+                    st.error("Vui lòng nhập tên và số điện thoại hợp lệ.")
+                else:
+                    st.session_state.customer_profile = {
+                        "name": profile_name.strip(), "phone": profile_phone.strip()
+                    }
+                    st.success("Đã lưu thông tin trong phiên sử dụng này.")
+                    st.rerun()
+
     try:
         customer_products = get_products(True)
         customer_toppings = get_toppings(True)
@@ -752,6 +772,18 @@ elif page == "Khách hàng":
                         st.markdown(f"**{product['name']}**")
                         st.caption(product["category"])
                         st.markdown(f"**{money(product['price'])}**")
+                        favorite_ids = st.session_state.customer_favorites
+                        is_favorite = str(product["id"]) in favorite_ids
+                        if st.button(
+                            "♥ Đã thích" if is_favorite else "♡ Yêu thích",
+                            key=f"customer_fav_{product['id']}",
+                            use_container_width=True,
+                        ):
+                            if is_favorite:
+                                st.session_state.customer_favorites.remove(str(product["id"]))
+                            else:
+                                st.session_state.customer_favorites.append(str(product["id"]))
+                            st.rerun()
 
             selected_id = st.selectbox(
                 "Chọn món để tùy chỉnh", visible["id"].tolist(),
@@ -836,8 +868,14 @@ elif page == "Khách hàng":
         customer_total = sum(int(x["line_total"]) for x in st.session_state.customer_cart)
         st.markdown(f"### Tổng cộng: {money(customer_total)}")
         with st.form("customer_checkout_form"):
-            customer_name = st.text_input("Tên người đặt")
-            customer_phone = st.text_input("Số điện thoại")
+            customer_name = st.text_input(
+                "Tên người đặt", value=st.session_state.customer_profile.get("name", ""),
+                key="customer_checkout_name",
+            )
+            customer_phone = st.text_input(
+                "Số điện thoại", value=st.session_state.customer_profile.get("phone", ""),
+                key="customer_checkout_phone",
+            )
             customer_note = st.text_area("Ghi chú đơn hàng", placeholder="Ví dụ: nhận tại quầy...")
             submit_order = st.form_submit_button("GỬI ĐƠN ĐẾN QUẦY", type="primary", use_container_width=True)
             if submit_order:
@@ -861,6 +899,62 @@ elif page == "Khách hàng":
                         st.rerun()
                     except Exception as exc:
                         st.error(f"Không thể gửi đơn: {exc}")
+
+    st.divider()
+    st.subheader("♥ Món bạn yêu thích")
+    favorite_ids = st.session_state.customer_favorites
+    if not favorite_ids:
+        st.caption("Nhấn nút ♡ Yêu thích ở món bất kỳ để lưu món bạn thích trong phiên này.")
+    else:
+        try:
+            all_products = get_products(True)
+            favorite_products = all_products[all_products["id"].astype(str).isin(favorite_ids)]
+            fav_cols = st.columns(min(3, max(1, len(favorite_products))))
+            for i, (_, fav) in enumerate(favorite_products.iterrows()):
+                with fav_cols[i % len(fav_cols)]:
+                    st.image(safe_image(fav), use_container_width=True)
+                    st.markdown(f"**{fav['name']}**")
+                    st.caption(money(fav["price"]))
+        except Exception as exc:
+            st.caption(f"Chưa tải được danh sách yêu thích: {exc}")
+
+    st.divider()
+    st.subheader("📦 Tra cứu đơn hàng")
+    st.caption("Nhập mã đơn và số điện thoại đã dùng khi đặt hàng để xem trạng thái. Mộc không hiển thị lịch sử chỉ dựa trên số điện thoại nhằm bảo vệ riêng tư.")
+    with st.form("customer_track_order_form"):
+        track_code = st.text_input("Mã đơn hàng", placeholder="Ví dụ: POS-260630-...")
+        track_phone = st.text_input(
+            "Số điện thoại đặt hàng",
+            value=st.session_state.customer_profile.get("phone", ""),
+            key="customer_track_phone",
+        )
+        track_submit = st.form_submit_button("Tra cứu đơn", type="primary")
+        if track_submit:
+            if not track_code.strip() or not track_phone.strip():
+                st.warning("Vui lòng nhập cả mã đơn và số điện thoại.")
+            else:
+                try:
+                    tracked = db_rows(
+                        supabase.table("orders").select("*")
+                        .eq("invoice_code", track_code.strip())
+                        .eq("customer_phone", track_phone.strip()).limit(1).execute()
+                    )
+                    if not tracked:
+                        st.error("Không tìm thấy đơn hàng phù hợp. Vui lòng kiểm tra lại thông tin.")
+                    else:
+                        order = tracked[0]
+                        status = order.get("order_status", "Đang xử lý")
+                        st.success(f"Đơn {order.get('invoice_code')} · Trạng thái: {status}")
+                        st.write(f"**Ngày đặt:** {order.get('created_at', '—')}")
+                        st.write(f"**Tổng tiền:** {money(order.get('total', 0))}")
+                        if status == "Hoàn tất":
+                            st.info("Đơn hàng đã hoàn tất. Cảm ơn bạn đã ủng hộ Mộc!")
+                        elif status == "Đã hủy":
+                            st.warning("Đơn hàng này đã bị hủy. Vui lòng liên hệ cửa hàng nếu cần hỗ trợ.")
+                        else:
+                            st.info("Mộc đang xử lý đơn hàng của bạn.")
+                except Exception as exc:
+                    st.error(f"Không thể tra cứu đơn hàng: {exc}")
 
     st.divider()
     render_chatbot("customer_chat_history", "customer", "💬 Mộc AI - Trợ lý tư vấn khách hàng")
