@@ -837,6 +837,11 @@ if page == "Khách hàng":
     </div>
     """, unsafe_allow_html=True)
 
+    st.image(
+        "https://raw.githubusercontent.com/quachminhvu05-sketch/App-tinh-tien-quan-tra-sua/main/banner_moc.png",
+        use_container_width=True
+    )
+
     try:
         customer_products = get_products(active_only=True)
         customer_toppings = get_toppings(active_only=True)
@@ -1079,29 +1084,6 @@ elif page == "Màn hình pha chế":
                             st.rerun()
                         except Exception as e:
                             st.error(f"Không cập nhật được trạng thái: {e}")
-
-
-if page == "Khách hàng":
-    shop_title = get_setting("shop_name", "MỘC COFFEE & TEA")
-
-    st.markdown(f"""
-    <div class="hero">
-        <h1>☕ {html.escape(shop_title)}</h1>
-        <p>Chọn món yêu thích · Tùy chỉnh theo khẩu vị · Đặt món nhanh chóng</p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.image(
-        "https://raw.githubusercontent.com/quachminhvu05-sketch/App-tinh-tien-quan-tra-sua/main/banner_moc.png",
-        use_container_width=True
-    )
-
-    try:
-        products = get_products()
-        toppings_df = get_toppings()
-    except Exception as e:
-        st.error(f"Không thể tải dữ liệu: {e}")
-        st.stop()
 
     menu_col, cart_col = st.columns([1.1, 1], gap="large")
 
