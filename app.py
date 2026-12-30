@@ -47,7 +47,8 @@ st.set_page_config(
 )
 
 APP_TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+
 
 CATEGORIES = ["Nước uống", "Bánh", "Đồ ăn nhẹ", "Khác"]
 DRINK_SIZES = {"S": 0, "M": 5000, "L": 10000}
