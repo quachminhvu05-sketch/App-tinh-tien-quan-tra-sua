@@ -366,21 +366,272 @@ section[data-testid="stSidebar"] button span {
     min-height: 42px !important;
 }
 [class*="st-key-customer_fav_"] button[kind="primary"] {
-    background: #24483d !important; border: 1px solid #24483d !important;
+
+/* ===== MOC POS - GIAO DIEN TOAN UNG DUNG ===== */
+
+:root {
+    --moc-green: #24483d;
+    --moc-green-dark: #173b32;
+    --moc-cream: #f7f7f2;
+    --moc-text: #20352e;
+    --moc-muted: #52645b;
+    --moc-border: #dce5df;
+    --moc-danger: #b42332;
+}
+
+html, body, [class*="css"] {
+    font-family: 'Be Vietnam Pro', sans-serif !important;
+}
+
+.stApp {
+    background: var(--moc-cream) !important;
+    color: var(--moc-text) !important;
+}
+
+[data-testid="stAppViewContainer"] .main .block-container {
+    padding-top: 1.5rem;
+}
+
+/* CHU - NOI DUNG */
+.stApp p,
+.stApp li,
+.stApp label,
+.stApp .stMarkdown,
+[data-testid="stCaptionContainer"] {
+    color: var(--moc-text) !important;
+    opacity: 1 !important;
+}
+
+h1, h2, h3, h4, h5 {
+    color: var(--moc-green) !important;
+}
+
+/* SIDEBAR */
+section[data-testid="stSidebar"] {
+    background: #203b35 !important;
+}
+
+section[data-testid="stSidebar"] * {
     color: #ffffff !important;
 }
-[class*="st-key-customer_fav_"] button[kind="primary"] p,
-[class*="st-key-customer_fav_"] button[kind="primary"] span {
-    color: #ffffff !important; -webkit-text-fill-color: #ffffff !important;
+
+section[data-testid="stSidebar"] input,
+section[data-testid="stSidebar"] textarea {
+    background: #ffffff !important;
+    color: #173b32 !important;
+    -webkit-text-fill-color: #173b32 !important;
 }
+
+/* O NHAP LIEU */
+.stTextInput input,
+.stNumberInput input,
+.stDateInput input,
+.stTimeInput input,
+.stTextArea textarea,
+[data-baseweb="input"] input,
+[data-baseweb="textarea"] textarea {
+    background: #ffffff !important;
+    color: #173b32 !important;
+    -webkit-text-fill-color: #173b32 !important;
+    caret-color: #173b32 !important;
+    opacity: 1 !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #778780 !important;
+    -webkit-text-fill-color: #778780 !important;
+    opacity: 1 !important;
+}
+
+/* DANH SACH LUA CHON */
+[data-baseweb="select"] > div,
+[data-baseweb="popover"],
+[data-baseweb="menu"],
+[role="listbox"],
+[role="option"] {
+    background: #ffffff !important;
+    color: #173b32 !important;
+}
+
+[data-baseweb="select"] *,
+[role="option"] * {
+    color: #173b32 !important;
+    -webkit-text-fill-color: #173b32 !important;
+}
+
+/* NUT MAC DINH */
+div[data-testid="stButton"] button,
+div[data-testid="stFormSubmitButton"] button,
+div[data-testid="stDownloadButton"] button {
+    background: #ffffff !important;
+    color: #173b32 !important;
+    border: 1px solid #789187 !important;
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+
+div[data-testid="stButton"] button p,
+div[data-testid="stButton"] button span {
+    color: inherit !important;
+    -webkit-text-fill-color: currentColor !important;
+}
+
+/* NUT CHINH */
+div[data-testid="stButton"] button[kind="primary"],
+div[data-testid="stFormSubmitButton"] button[kind="primary"] {
+    background: #24483d !important;
+    border-color: #24483d !important;
+    color: #ffffff !important;
+}
+
+div[data-testid="stButton"] button[kind="primary"] *,
+div[data-testid="stFormSubmitButton"] button[kind="primary"] * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+
+/* NUT XOA */
+.st-key-delete_product button,
+.st-key-delete_topping button,
+.st-key-customer_remove button,
+.st-key-clear_customer_chat button,
+.st-key-pos_remove button {
+    background: #b42332 !important;
+    border-color: #b42332 !important;
+    color: #ffffff !important;
+}
+
+.st-key-delete_product button *,
+.st-key-delete_topping button *,
+.st-key-customer_remove button *,
+.st-key-clear_customer_chat button *,
+.st-key-pos_remove button * {
+    color: #ffffff !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+
+/* KHU VUC YEU THICH */
+.favorites-heading {
+    background: #e5f0e9;
+    border: 1px solid #b8d1c1;
+    border-left: 6px solid #24483d;
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin: 8px 0 16px;
+}
+
+.favorites-heading .heart {
+    background: #24483d;
+    color: #ffffff !important;
+    border-radius: 50%;
+}
+
+.favorites-heading h3 {
+    color: #173b32 !important;
+    font-weight: 800 !important;
+}
+
+.favorites-heading p {
+    color: #3f5c50 !important;
+}
+
+.favorite-product-name {
+    color: #173b32 !important;
+    font-weight: 800;
+}
+
+.favorite-product-price {
+    background: #315b4d;
+    color: #ffffff !important;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-weight: 800;
+}
+
+.favorite-empty {
+    background: #f0f5f1;
+    border: 1px dashed #9bb9a6;
+    border-radius: 12px;
+    padding: 14px;
+    color: #315344 !important;
+}
+
+/* NUT YEU THICH */
+[class*="st-key-customer_fav_"] button[kind="primary"] {
+    background: #24483d !important;
+    color: #ffffff !important;
+}
+
 [class*="st-key-customer_fav_"] button[kind="secondary"] {
-    background: #ffffff !important; border: 1px solid #315b4d !important;
+    background: #ffffff !important;
     color: #24483d !important;
+    border: 1px solid #315b4d !important;
 }
-[class*="st-key-customer_fav_"] button[kind="secondary"] p,
-[class*="st-key-customer_fav_"] button[kind="secondary"] span {
-    color: #24483d !important; -webkit-text-fill-color: #24483d !important;
+
+[class*="st-key-customer_fav_"] button * {
+    -webkit-text-fill-color: currentColor !important;
 }
+
+/* BANG, TAB, THONG BAO */
+[data-testid="stDataFrame"],
+[data-testid="stTable"],
+[data-testid="stExpander"] {
+    color: #173b32 !important;
+}
+
+[data-testid="stExpander"] summary,
+[data-testid="stTabs"] button {
+    color: #173b32 !important;
+    font-weight: 600 !important;
+}
+
+[data-testid="stAlert"] p {
+    color: #173b32 !important;
+}
+
+/* HERO */
+.hero {
+    background: linear-gradient(115deg, #203b35, #42665a);
+    color: white;
+    padding: 25px;
+    border-radius: 16px;
+    margin-bottom: 20px;
+}
+
+.hero h1 {
+    color: white !important;
+}
+
+.hero p {
+    color: #e1ebe5 !important;
+}
+
+/* THE METRIC */
+.metric-card {
+    background: white;
+    border: 1px solid var(--moc-border);
+    border-radius: 14px;
+    padding: 17px;
+}
+
+.metric-label {
+    color: #52645b;
+    font-size: 12px;
+}
+
+.metric-value {
+    color: #203b35;
+    font-size: 23px;
+    font-weight: 800;
+}
+
+/* CHAT */
+div[data-testid="stChatMessage"] {
+    border-radius: 12px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
